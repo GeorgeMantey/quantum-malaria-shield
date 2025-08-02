@@ -1,0 +1,191 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  healthScreenings HealthScreening[]
+  riskAssessments RiskAssessment[]
+  auditLogs       AuditLog[]
+  
+  @@map("users")
+}
+
+model Flight {
+  id              String   @id @default(cuid())
+  flightNumber    String
+  originCountry   String
+  originCity      String
+  destination     String
+  arrivalTime     DateTime
+  departureTime   DateTime
+  passengerCount  Int
+  status          FlightStatus @default(SCHEDULED)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  passengers Passenger[]
+  
+  @@map("flights")
+}
+
+model Passenger {
+  id           String   @id @default(cuid())
+  passportNumber String  @unique
+  name         String
+  age          Int
+  gender       Gender
+  nationality  String
+  originCountry String
+  flightId     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  
+  // Relations
+  flight            Flight           @relation(fields: [flightId], references: [id])
+  healthScreenings  HealthScreening[]
+  riskAssessments   RiskAssessment[]
+  
+  @@map("passengers")
+}
+
+model HealthScreening {
+  id              String            @id @default(cuid())
+  passengerId     String
+  screeningType   ScreeningType
+  temperature     Float?            // Celsius
+  symptoms        String?           // JSON array of symptoms
+  thermalImage    String?           // Base64 encoded or URL
+  facialAnalysis  String?           // JSON analysis results
+  riskLevel       RiskLevel         @default(LOW)
+  screeningDate   DateTime          @default(now())
+  screenedBy      String            // Staff ID
+  notes           String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  
+  // Relations
+  passenger Passenger @relation(fields: [passengerId], references: [id])
+  staff     User?     @relation(fields: [screenedBy], references: [id])
+  
+  @@map("health_screenings")
+}
+
+model RiskAssessment {
+  id                 String   @id @default(cuid())
+  passengerId        String
+  flightId           String?
+  quantumRiskScore   Float    // 0-1 normalized score
+  classicalRiskScore Float    // 0-1 normalized score
+  finalRiskScore     Float    // 0-1 normalized score
+  riskFactors        String   // JSON array of risk factors
+  assessmentDate     DateTime @default(now())
+  assessedBy         String   // System or Staff ID
+  zone               String   // Airport zone
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  
+  // Relations
+  passenger Passenger @relation(fields: [passengerId], references: [id])
+  staff     User?     @relation(fields: [assessedBy], references: [id])
+  
+  @@map("risk_assessments")
+}
+
+model OutbreakAlert {
+  id            String          @id @default(cuid())
+  country       String
+  region        String?
+  severity      AlertSeverity   @default(MEDIUM)
+  title         String
+  description   String
+  source        String          // WHO, local health authority, etc.
+  issuedAt      DateTime        @default(now())
+  expiresAt     DateTime?
+  isActive      Boolean         @default(true)
+  affectedAreas String          // JSON array of affected areas
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  
+  @@map("outbreak_alerts")
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  action      String
+  entityType  String
+  entityId    String
+  changes     String?  // JSON diff of changes
+  ipAddress   String?
+  userAgent   String?
+  timestamp   DateTime @default(now())
+  
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+  
+  @@map("audit_logs")
+}
+
+// Enums
+enum UserRole {
+  STAFF
+  HEALTH_OFFICER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum FlightStatus {
+  SCHEDULED
+  DEPARTED
+  IN_FLIGHT
+  ARRIVED
+  DELAYED
+  CANCELLED
+}
+
+enum ScreeningType {
+  THERMAL
+  FACIAL
+  MANUAL
+  AUTOMATED
+}
+
+enum RiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
